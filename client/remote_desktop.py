@@ -163,6 +163,9 @@ def main():
     logging.basicConfig(level=logging.WARNING, handlers=[logging.StreamHandler()])
     config = json.loads(args.config.read_text(encoding="utf-8"))
     url = check_url(config["server_url"], config.get("allow_local_http", False))
+    from threading import Thread
+    from .automation import worker
+    Thread(target=worker, args=(config,), daemon=True).start()
     with httpx.Client(base_url=url, verify=config.get("ca_file") or True, timeout=15,
                       headers={"Authorization": "Bearer " + config["credential"]}) as client:
         while True:

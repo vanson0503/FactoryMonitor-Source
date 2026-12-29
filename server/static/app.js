@@ -412,6 +412,7 @@ async function showTab(name) {
     if (active) nav.setAttribute('aria-current', 'page'); else nav.removeAttribute('aria-current');
   }
   await act(async () => {
+    if (name === 'automation') await loadAutomation();
     if (name === 'files') await loadFileBrowsers();
     if (name === 'updates') await loadUpdates();
     if (name === 'remote') await loadRemote();

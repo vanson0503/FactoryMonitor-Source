@@ -70,3 +70,20 @@ Sau đó xóa thư mục nguồn bằng trình quản lý tệp. Nếu cần g�
 chạy `uninstall-linux.sh` trước khi xóa thư mục nguồn.
 
 Xem `docs/DEPLOYMENT.md` để biết thêm cách vận hành.
+
+## Tự động hóa ứng dụng
+
+Điền vào `factorymonitor.conf` trước khi cài máy trạm. Dùng đường dẫn tuyệt đối trên máy trạm. Ví dụ:
+
+```ini
+MAIN_APP=/home/son/Desktop/Editor.desktop
+UPDATE_APP=/home/son/Desktop/EditorUpdate.desktop
+MAIN_EXECUTABLE=/opt/editor/editor
+MAIN_WINDOW_TITLE=Editor
+```
+
+`MAIN_WINDOW_TITLE` là tiêu đề chính xác của cửa sổ chính. Với launcher mở qua script, điền `MAIN_EXECUTABLE` bằng đường dẫn chương trình GUI sở hữu cửa sổ. Với launcher gọi trực tiếp chương trình GUI, có thể để trống trường này. Máy đã có phiên bản hỗ trợ tự động hóa đọc bốn trường trên từ `/etc/factorymonitor/apps.conf` mỗi lần chạy tác vụ.
+
+Trong Dashboard, mở **Tự động hóa**, bấm **Thêm tính năng**, nhập tên case rồi thêm từng bước Mở ứng dụng, Đóng ứng dụng hoặc Chờ cửa sổ. Nhập mã ứng dụng cho mỗi bước và dùng các nút mũi tên để đổi thứ tự. Bước cuối xác nhận cửa sổ chính. Có thể nhập tiêu đề ngay trên web. Để thêm ứng dụng ngoài MAIN_APP và UPDATE_APP, khai báo mã riêng như APP_INSPECTOR=/opt/inspector/inspector trong factorymonitor.conf trước khi cài hoặc trong /etc/factorymonitor/apps.conf trên máy đã cài. Bấm vào tên tác vụ để chọn máy và chạy. Helper chạy trong phiên desktop của người dùng. Tác vụ đóng tiến trình của ứng dụng và các tiến trình con, gồm terminal chạy dưới ứng dụng. Terminal do dịch vụ riêng quản lý có thể nằm ngoài cây tiến trình này.
+
+Agent chờ tối đa 20 giây cho bước đóng và 120 giây cho cửa sổ chính. Ứng dụng phải cung cấp cửa sổ qua AT-SPI. Tác vụ cập nhật chỉ gọi ứng dụng cập nhật và chờ nó tự mở lại ứng dụng chính.

@@ -28,6 +28,10 @@ try:
         os.fchmod(out.fileno(), 0o600)
         os.fchown(out.fileno(), stat.st_uid, stat.st_gid)
         out.write(f"SERVER_HOST={args.host}\nPORT={args.port}\nCA_SHA256={fingerprint}\nENROLLMENT_TOKEN={token}\n")
+        if path.is_file():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if re.match(r"^APP_[A-Z0-9_]+=", line) or line.partition("=")[0] in {"MAIN_APP","UPDATE_APP","MAIN_WINDOW_TITLE","MAIN_EXECUTABLE"}:
+                    out.write(line + "\n")
         out.flush()
         os.fsync(out.fileno())
     temp.replace(path)

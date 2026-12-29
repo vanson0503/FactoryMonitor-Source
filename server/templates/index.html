@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#101b2a">
   <title>FactoryMonitor · Trung tâm vận hành</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/automation.css">
 </head>
 <body>
   <div class="shell">
@@ -18,6 +19,7 @@
         <button class="nav-item active" data-tab="devices" aria-current="page"><span class="nav-icon">◫</span><span>Tổng quan</span></button>
         <button class="nav-item" data-tab="files"><span class="nav-icon">⇅</span><span>Truyền file</span></button>
         <button class="nav-item" data-tab="updates"><span class="nav-icon">↻</span><span>Cập nhật</span></button>
+        <button class="nav-item" data-tab="automation"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14M6.5 10v4a3 3 0 0 0 3 3H14"/></svg></span><span>Tự động hóa</span></button>
         <button class="nav-item" data-tab="remote"><span class="nav-icon">▣</span><span>Điều khiển</span></button>
       </nav>
     </aside>
@@ -83,6 +85,40 @@
           <div class="content-card list-card"><div class="section-head"><div><h2>Trạng thái cập nhật</h2><p>Agent tự kiểm tra sau mỗi chu kỳ kết nối</p></div><button type="button" class="text-button" id="refreshUpdates">Làm mới ↻</button></div><div id="updateList" class="stack-list"></div></div>
         </section>
 
+        <section id="automation" class="tab" hidden>
+          <div class="page-heading automation-heading">
+            <div><h1>Tự động hóa</h1><p>Tạo quy trình và theo dõi trên từng máy trạm.</p></div>
+            <button id="autoAdd" class="primary-button" type="button">＋ Thêm tính năng</button>
+          </div>
+          <div class="auto-workspace">
+            <section class="auto-library">
+              <div class="auto-section-title"><h2>Danh sách</h2><span id="autoCount" class="auto-count">0</span></div>
+              <div id="autoTasks"></div>
+            </section>
+            <form id="autoForm" class="auto-editor" hidden>
+              <div class="auto-section-title"><h2 id="autoFormTitle">Tạo tính năng</h2><button type="button" id="autoCancel" class="auto-quiet">Đóng</button></div>
+              <label class="auto-field">Tên case<input required maxlength="80" name="name" placeholder="Ví dụ · Cập nhật ứng dụng"></label>
+              <div class="auto-step-heading"><h3>Trình tự thực hiện</h3><span>Thực hiện từ trên xuống</span></div>
+              <ol id="steps"></ol>
+              <div class="auto-actions"><button type="button" id="addStep" class="secondary-button">＋ Thêm bước</button><button class="primary-button">Lưu case</button></div>
+            </form>
+            <section id="autoDetail" class="auto-editor" hidden>
+              <div class="auto-section-title"><h2 id="autoDetailName"></h2>
+                <div class="auto-detail-actions"><button id="autoEdit" class="secondary-button" type="button">Sửa</button><button id="autoRun" class="primary-button" type="button">▶ Chạy</button></div>
+              </div>
+              <h3 class="auto-detail-heading">Trình tự thực hiện</h3>
+              <ol id="autoDetailSteps"></ol>
+            </section>
+            <form id="autoTargets" class="auto-editor" hidden>
+              <div class="auto-section-title"><h2>Chọn máy trạm</h2><button type="button" id="targetCancel" class="auto-quiet">Đóng</button></div>
+              <p id="targetName" class="auto-muted"></p>
+              <fieldset><legend class="sr-only">Máy trạm</legend><div></div></fieldset>
+              <div class="auto-actions"><button class="primary-button">Chạy case →</button></div>
+            </form>
+            <div id="autoEmpty" class="auto-welcome"><div class="auto-symbol">⇄</div><h2>Chưa chọn tính năng</h2><p>Thêm tính năng mới hoặc chọn tính năng trong danh sách để xem và chạy.</p></div>
+          </div>
+          <section class="auto-history"><div class="auto-section-title"><h2>Tiến trình thực hiện</h2><span class="auto-live"><i></i> Tự làm mới</span></div><div id="autoRuns"></div></section>
+        </section>
         <section id="remote" class="tab" hidden>
           <div class="content-card remote-console">
             <form id="remoteForm" class="remote-toolbar">
@@ -119,5 +155,6 @@
   <div id="detailShade" class="detail-shade" hidden></div>
   <aside id="detail" class="detail-panel" aria-label="Chi tiết máy trạm" hidden></aside>
   <script src="/static/app.js"></script>
+  <script src="/static/automation.js"></script>
 </body>
 </html>

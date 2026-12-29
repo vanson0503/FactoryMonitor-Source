@@ -41,6 +41,11 @@ py=/opt/factorymonitor/venv/bin/python
 "$py" "$src/scripts/bootstrap_ca.py" --server "$server" --fingerprint "$fingerprint" --output /etc/factorymonitor/ca.pem
 install -m 0644 /etc/factorymonitor/ca.pem /usr/local/share/ca-certificates/factorymonitor.crt
 update-ca-certificates
+for key in MAIN_APP UPDATE_APP MAIN_WINDOW_TITLE MAIN_EXECUTABLE; do
+  printf '%s=%s\n' "$key" "$(fm_config_value "$config_file" "$key")"
+done > /etc/factorymonitor/apps.conf
+awk '/^APP_[A-Z0-9_]+=/ {sub(/\r$/, ""); print}' "$config_file" >> /etc/factorymonitor/apps.conf
+chmod 0644 /etc/factorymonitor/apps.conf
 export FM_DATA_DIR=/var/lib/factorymonitor/agent
 export FM_ENROLLMENT_TOKEN="$token"
 cd "$src"

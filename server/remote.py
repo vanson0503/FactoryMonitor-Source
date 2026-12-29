@@ -100,6 +100,9 @@ def install_remote(app, settings, db, user, admin, agent, get_device, sessions):
         device = d.scalar(select(Device).where(Device.remote_credential_hash == digest(token)))
         return device if device and device.remote_enabled and not device.locked and not device.revoked else None
 
+    from .automation import install_automation
+    install_automation(app, settings, db, admin, remote_device, get_device)
+
     @app.post("/api/v1/agents/remote-credential")
     def provision(device=Depends(agent), d=Depends(db)):
         token = secrets.token_urlsafe(48)
