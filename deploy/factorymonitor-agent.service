@@ -1,0 +1,19 @@
+[Unit]
+Description=FactoryMonitor Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+Environment=FM_DATA_DIR=/var/lib/factorymonitor
+ExecStart=/opt/factorymonitor/venv/bin/python /opt/factorymonitor/supervisor.py /opt/factorymonitor
+Restart=always
+RestartSec=10
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

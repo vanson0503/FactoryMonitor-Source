@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FactoryMonitor Remote</title><link rel="stylesheet" href="/static/remote.css"></head>
+<body class="{{ 'embedded' if embedded else '' }}" data-session="{{ sid }}">
+  <header id="viewer-header"><div class="viewer-brand">▣ <strong>Remote Desktop</strong></div><span id="state">Đang kết nối</span><button id="stop" type="button">Kết thúc phiên</button></header>
+  <main id="viewer-stage"><canvas id="screen" tabindex="0" aria-label="Màn hình máy trạm"></canvas><p id="hint">Chờ màn hình máy trạm.</p></main>
+  <script src="/static/remote.js"></script>
+</body></html>

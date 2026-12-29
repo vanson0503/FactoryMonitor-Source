@@ -1,0 +1,7 @@
+-r client-common.txt
+websockets>=14
+mss
+Pillow
+PyAutoGUI
+python-xlib; sys_platform == "linux"
+dbus-next==0.2.3; sys_platform == "linux"

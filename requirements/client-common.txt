@@ -1,0 +1,6 @@
+httpx
+psutil
+platformdirs
+cryptography
+packaging
+pydantic

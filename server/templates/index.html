@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2a">
+  <title>FactoryMonitor · Trung tâm vận hành</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="FactoryMonitor">
+        <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+        <span><strong>FACTORY</strong><small>MONITOR</small></span>
+      </a>
+      <nav class="nav" aria-label="Chức năng">
+        <button class="nav-item active" data-tab="devices" aria-current="page"><span class="nav-icon">◫</span><span>Tổng quan</span></button>
+        <button class="nav-item" data-tab="files"><span class="nav-icon">⇅</span><span>Truyền file</span></button>
+        <button class="nav-item" data-tab="updates"><span class="nav-icon">↻</span><span>Cập nhật</span></button>
+        <button class="nav-item" data-tab="remote"><span class="nav-icon">▣</span><span>Điều khiển</span></button>
+      </nav>
+    </aside>
+
+    <div class="page">
+      <header class="topbar">
+        <div class="top-actions">
+          <span class="local-time" id="localTime"></span>
+          <span class="connection"><i></i> Server đang chạy</span>
+          <button type="button" class="icon-button" id="refreshButton" title="Làm mới" aria-label="Làm mới">↻</button>
+          <button type="button" class="settings-button" id="openSettings" aria-haspopup="dialog">⚙ Cài đặt</button>
+        </div>
+      </header>
+
+      <main>
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <section id="devices" class="tab">
+          <div class="page-heading">
+            <div><div class="eyebrow">TRẠNG THÁI HỆ THỐNG</div><h1>Tổng quan máy trạm</h1><p>Dữ liệu được làm mới tự động từ các máy trong chuyền.</p></div>
+            <div class="heading-date" id="updateTime">Đang tải dữ liệu…</div>
+          </div>
+          <div id="summary" class="summary-grid"></div>
+          <div class="content-card">
+            <div class="section-head">
+              <div><h2>Danh sách máy trạm</h2><p id="deviceCount">Đang tải…</p></div>
+              <div class="filters">
+                <label class="search-wrap"><span class="sr-only">Tìm máy trạm</span><span class="search-symbol">⌕</span><input id="search" placeholder="Tìm tên, IP, hệ điều hành"></label>
+                <label><span class="sr-only">Lọc trạng thái</span><select id="filter"><option value="">Mọi trạng thái</option><option value="Online">Online</option><option value="Offline">Offline</option></select></label>
+              </div>
+            </div>
+            <div class="table-scroll"><table><thead><tr><th>Máy trạm</th><th>Trạng thái</th><th>CPU</th><th>RAM</th><th>Disk</th><th>Phiên bản</th><th></th></tr></thead><tbody id="deviceRows"></tbody></table></div>
+            <div class="empty" id="deviceEmpty" hidden>Chưa có máy trạm phù hợp.</div>
+          </div>
+        </section>
+
+        <section id="files" class="tab" hidden>
+          <div class="page-heading"><h1>Truyền file</h1><label class="file-device-label">Máy trạm<select id="fileDevice" class="devices" aria-label="Máy trạm để truyền file"></select></label></div>
+          <div class="file-workspaces">
+            <div class="content-card explorer-card">
+              <div class="explorer-head"><span class="form-symbol receive-symbol">↙</span><div><h2>Máy trạm → Server</h2><p>Chọn file trên máy trạm.</p></div></div>
+              <div class="explorer-bar"><button type="button" id="receiveUp" aria-label="Lên thư mục trên máy trạm">↑</button><span id="receivePath">Ổ đĩa máy trạm</span></div>
+              <div id="receiveEntries" class="explorer-list"></div>
+              <div class="explorer-footer"><span id="receiveSelection">Chưa chọn file</span><button type="button" class="primary-button" id="receiveAction" disabled>Nhận về Server →</button></div>
+            </div>
+            <div class="content-card explorer-card">
+              <div class="explorer-head"><span class="form-symbol send-symbol">↗</span><div><h2>Server → máy trạm</h2></div></div>
+              <div class="server-source"><button type="button" class="secondary-button" id="openServerPicker" aria-haspopup="dialog">Chọn file từ máy Server</button><span id="serverSelection">Chưa chọn file</span></div>
+              <div class="explorer-caption">Thư mục đích trên máy trạm</div>
+              <div class="explorer-bar"><button type="button" id="destUp" aria-label="Lên thư mục đích">↑</button><span id="destPath">Ổ đĩa máy trạm</span></div>
+              <div id="destEntries" class="explorer-list compact"></div>
+              <div class="explorer-footer"><span id="sendSelection">Chọn file trên Server và thư mục đích</span><button type="button" class="primary-button" id="sendAction" disabled>Gửi sang máy trạm →</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="updates" class="tab" hidden>
+          <div class="page-heading"><div><div class="eyebrow">PHIÊN BẢN AGENT</div><h1>Cập nhật tự động</h1><p>Máy trạm tự kiểm tra phiên bản trên Server và tải bản mới khi có.</p></div></div>
+          <div class="update-grid">
+            <div class="content-card latest-card"><div class="small-label">BẢN PHÁT HÀNH TRÊN SERVER</div><div id="releaseList" class="release-list"></div></div>
+            <div class="content-card source-card"><div class="form-symbol update-symbol">↻</div><div class="small-label">MÃ NGUỒN CLIENT TRÊN SERVER</div><h2 id="sourceVersion">Đang kiểm tra…</h2><p id="sourceState">Sửa mã trong thư mục client và tăng VERSION trong client/version.py.</p><button type="button" class="primary-button" id="publishLocal">Cập nhật phiên bản Client <span>→</span></button></div>
+          </div>
+          <div class="content-card list-card"><div class="section-head"><div><h2>Trạng thái cập nhật</h2><p>Agent tự kiểm tra sau mỗi chu kỳ kết nối</p></div><button type="button" class="text-button" id="refreshUpdates">Làm mới ↻</button></div><div id="updateList" class="stack-list"></div></div>
+        </section>
+
+        <section id="remote" class="tab" hidden>
+          <div class="content-card remote-console">
+            <form id="remoteForm" class="remote-toolbar">
+              <div class="remote-title"><h1>Điều khiển máy trạm</h1><span id="remoteStatus">Chưa kết nối</span></div>
+              <label><span class="sr-only">Máy trạm</span><select class="devices" name="device_id" required aria-label="Máy trạm"></select></label>
+              <button class="primary-button" type="submit">Điều khiển <span>→</span></button>
+              <button class="secondary-button danger" type="button" id="endRemote" hidden>Kết thúc</button>
+            </form>
+            <div class="remote-screen"><div id="remotePlaceholder" class="remote-placeholder"><span>▣</span><strong>Chọn máy và nhấn Điều khiển</strong><small>Màn hình máy trạm sẽ hiển thị tại đây.</small></div><iframe id="remoteFrame" title="Màn hình máy trạm" allow="fullscreen" hidden></iframe></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="settingsDialog" class="server-picker settings-dialog" aria-labelledby="settingsTitle">
+    <div class="picker-head"><h2 id="settingsTitle">Cài đặt Dashboard</h2><button type="button" class="close-button" id="closeSettings" aria-label="Đóng">×</button></div>
+    <form id="settingsForm">
+      <div class="settings-body">
+        <label class="settings-option"><input type="checkbox" id="allowWorkstations"><span><strong>Cho phép máy trạm truy cập Dashboard</strong><small>Khi bật, các máy truy cập được Server trong mạng có thể mở Dashboard.</small></span></label>
+      </div>
+      <div class="picker-footer"><button type="button" class="secondary-button" id="cancelSettings">Hủy</button><button type="submit" class="primary-button" id="saveSettings">Lưu</button></div>
+    </form>
+  </dialog>
+  <dialog id="serverPicker" class="server-picker" aria-labelledby="serverPickerTitle">
+    <div class="picker-head"><h2 id="serverPickerTitle">Chọn file từ máy Server</h2><button type="button" class="close-button" id="closeServerPicker" aria-label="Đóng">×</button></div>
+    <div class="picker-body">
+      <div class="explorer-bar"><button type="button" id="serverUp" aria-label="Lên thư mục trên Server">↑</button><span id="serverPath">Ổ đĩa Server</span></div>
+      <div id="serverEntries" class="explorer-list"></div>
+    </div>
+    <div class="picker-footer"><span id="pickerSelection">Chưa chọn file</span><button type="button" class="secondary-button" id="cancelServerPicker">Hủy</button><button type="button" class="primary-button" id="confirmServerPicker" disabled>Chọn file</button></div>
+  </dialog>
+
+  <div id="detailShade" class="detail-shade" hidden></div>
+  <aside id="detail" class="detail-panel" aria-label="Chi tiết máy trạm" hidden></aside>
+  <script src="/static/app.js"></script>
+</body>
+</html>
