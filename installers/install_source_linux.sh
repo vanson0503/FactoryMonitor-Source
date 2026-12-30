@@ -13,6 +13,9 @@ test -f "$config_file" || { echo "Missing factorymonitor.conf" >&2; exit 1; }
 test -f "$root/installers/$setup" && test -d "$root/wheels" && test -d "$root/runtimes" || {
   echo "Copy the complete FactoryMonitor-Source directory." >&2; exit 1;
 }
+for file in client/main.py client/version.py client/supervisor.py client/remote_launcher.py client/hardware_guard.py client/uninstall-on-mismatch.sh shared/protocol.py server/app.py; do
+  [ -s "$root/$file" ] || { echo "Source thiếu hoặc rỗng: $file" >&2; exit 1; }
+done
 if [ "$(id -u)" != 0 ]; then
   exec sudo bash "$root/installers/install_source_linux.sh" "$kind" "$root" "$config_file"
 fi

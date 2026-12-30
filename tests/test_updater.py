@@ -21,6 +21,17 @@ def test_zip_traversal_rejected(tmp_path):
         release_path(tmp_path, "../outside")
 
 
+def test_empty_agent_files_rejected(tmp_path):
+    archive = tmp_path / "empty.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("client/main.py", "")
+        z.writestr("client/version.py", 'VERSION = "1.0.0"')
+        z.writestr("shared/protocol.py", 'VERSION = "1.0.0"')
+    with pytest.raises(ValueError, match="rỗng"):
+        extract_release(archive, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
 @pytest.mark.parametrize("healthy", [True, False])
 def test_supervisor_switch_and_rollback(tmp_path, healthy):
     root = tmp_path / "install"

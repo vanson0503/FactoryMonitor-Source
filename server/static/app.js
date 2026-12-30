@@ -364,6 +364,15 @@ async function patchDevice(id, fields, message) {
   await refreshDevices();
   notice(message, true);
 }
+async function deleteDevice(id, name) {
+  if (!confirm(`Xóa hẳn ${name} khỏi Server? Lịch sử tác vụ của máy sẽ bị xóa. File đã nhận về Server được giữ lại. Máy trạm cần cài lại Agent để kết nối.`)) return;
+  await act(async () => {
+    await request(`/devices/${id}`, { method: 'DELETE' });
+    closeDetail();
+    await refreshDevices();
+    notice('Đã xóa thiết bị khỏi Server.', true);
+  });
+}
 async function openDetail(id) {
   const [d, metrics] = await Promise.all([request(`/devices/${id}`), request(`/devices/${id}/metrics`)]);
   state.detailId = id;
@@ -392,9 +401,7 @@ async function openDetail(id) {
   }));
   actions.append(button(d.locked ? 'Mở khóa' : 'Khóa máy', 'secondary-button', () => act(() => patchDevice(id, { locked: !d.locked }, 'Đã cập nhật trạng thái máy.'))));
   actions.append(button(d.remote_enabled ? 'Tắt Remote' : 'Bật Remote', 'secondary-button', () => act(() => patchDevice(id, { remote_enabled: !d.remote_enabled }, 'Đã cập nhật Remote.'))));
-  if (!d.revoked) actions.append(button('Thu hồi thiết bị', 'secondary-button danger', () => {
-    if (confirm(`Thu hồi ${d.name}? Máy này sẽ cần cài đặt lại để kết nối.`)) act(() => patchDevice(id, { revoked: true }, 'Đã thu hồi thiết bị.'));
-  }));
+  actions.append(button('Xóa thiết bị', 'secondary-button danger', () => deleteDevice(id, d.name)));
   panel.replaceChildren(top, el('div', 'detail-status'), facts, chart, actions);
   panel.querySelector('.detail-status').append(status(d.online ? 'online' : 'offline'));
   if (d.update_needed) panel.querySelector('.detail-status').append(el('span', 'device-meta', ' · Đang chờ máy trạm đồng bộ phiên bản'));

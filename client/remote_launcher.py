@@ -29,6 +29,10 @@ def main():
         child = None
         try:
             while not stopping:
+                if subprocess.run(["systemctl", "is-active", "--quiet", "factorymonitor-agent.service"],
+                                  check=False).returncode != 0:
+                    time.sleep(2)
+                    continue
                 release = (root / json.loads((root / "active.json").read_text(encoding="utf-8"))["release"]).resolve()
                 if not release.is_relative_to((root / "releases").resolve()):
                     raise ValueError("Invalid release")

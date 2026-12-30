@@ -5,8 +5,6 @@ config_file="$2"
 source "$src/installers/read_config.sh"
 source "$src/installers/bundled_python.sh"
 source "$src/installers/bundled_ubuntu.sh"
-test ! -e /opt/factorymonitor/active.json || { echo "Agent already installed; refusing to overwrite"; exit 1; }
-test ! -e /opt/factorymonitor/venv || { echo "Existing client venv; inspect previous installation first." >&2; exit 1; }
 server="${FM_SERVER_URL:-}"
 token="${FM_ENROLLMENT_TOKEN:-}"
 fingerprint="${FM_CERT_SHA256:-}"
@@ -26,6 +24,17 @@ wheel="$src/wheels/client-remote/py$version-linux-x86_64"
 test -d "$wheel" && compgen -G "$wheel/*.whl" >/dev/null || {
   echo "Missing client wheels for Python $version: $wheel" >&2; exit 1;
 }
+if [ -e /opt/factorymonitor/active.json ] || [ -e /opt/factorymonitor/venv ]; then
+  if [ -e /etc/factorymonitor/server.env ] || [ -e /opt/factorymonitor-server ]; then
+    echo "Máy này cũng có bản cài Server; không tự gỡ khi cài lại Client." >&2
+    exit 1
+  fi
+  echo "Máy trạm đã cài Agent. Cài lại sẽ xóa Agent và cấu hình cũ trên máy trạm này."
+  printf 'Nhập CAI_LAI để tiếp tục: '
+  IFS= read -r reinstall_answer || exit 1
+  [ "$reinstall_answer" = CAI_LAI ] || { echo "Đã hủy cài lại."; exit 1; }
+  bash "$src/uninstall-linux.sh" --yes
+fi
 if ! dpkg -s libx11-6 libxtst6 libxrandr2 libxext6 libxrender1 libxft2 libfontconfig1 ca-certificates gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base >/dev/null 2>&1; then
   fm_install_ubuntu_packages "$src" 26.04 libx11-6 libxtst6 libxrandr2 libxext6 libxrender1 libxft2 libfontconfig1 ca-certificates gstreamer1.0-tools gstreamer1.0-pipewire gstreamer1.0-plugins-base
 fi

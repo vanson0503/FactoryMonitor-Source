@@ -1,4 +1,5 @@
 import hmac
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -8,12 +9,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from shared.protocol import Heartbeat, Registration, normalize_name
 from .config import Settings
-from .database import Base, DashboardPolicy, Device, Metric, Release, database, now
+from .database import Base, DashboardPolicy, Device, Metric, Release, RemoteSession, Transfer, UpdateJob, database, now
 from .dashboard_access import DashboardAccessMiddleware, is_admin_address
 from .security import digest
 from .operations import install_operations
@@ -22,6 +23,7 @@ from .file_browser import install_file_browser
 from .client_runtime import install_client_runtime
 
 HERE = Path(__file__).parent
+log = logging.getLogger("factorymonitor.server")
 
 
 
@@ -140,7 +142,12 @@ def create_app(settings=None, create_tables=False):
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
-        return templates.TemplateResponse(request=request, name="index.html")
+        asset_version = max((HERE / "static" / name).stat().st_mtime_ns for name in
+                            ("app.js", "automation.js", "style.css", "automation.css"))
+        response = templates.TemplateResponse(request=request, name="index.html",
+                                              context={"asset_version": asset_version})
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/health")
     def health():
@@ -233,6 +240,26 @@ def create_app(settings=None, create_tables=False):
             d.rollback()
             raise HTTPException(409, "Tên đã tồn tại")
         return view_device(device, d)
+
+    @app.delete("/api/v1/devices/{device_id}")
+    async def delete_device(device_id: int, account=Depends(admin), d=Depends(db)):
+        device = get_device(d, device_id)
+        remote_ids = list(d.scalars(select(RemoteSession.id).where(RemoteSession.device_id == device_id)))
+        transfer_ids = list(d.scalars(select(Transfer.id).where(Transfer.device_id == device_id)))
+        app.state.clear_device_automation(device_id)
+        for model in (Metric, Transfer, UpdateJob, RemoteSession):
+            d.execute(delete(model).where(model.device_id == device_id))
+        d.delete(device)
+        d.commit()
+        app.state.clear_device_browse(device_id)
+        for sid in remote_ids:
+            await app.state.remote_broker.close(sid)
+        for tid in transfer_ids:
+            try:
+                transfer_path(SimpleNamespace(id=tid)).unlink(missing_ok=True)
+            except OSError as exc:
+                log.warning("Không xóa được file truyền tạm %s: %s", tid, exc)
+        return {"ok": True}
 
     @app.get("/api/v1/devices/{device_id}/metrics")
     def metrics(device_id: int, account=Depends(user), d=Depends(db)):

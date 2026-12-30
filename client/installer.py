@@ -9,6 +9,7 @@ from uuid import uuid4
 import httpx
 from shared.protocol import VERSION, normalize_name
 from .config import DeviceConfig, atomic_json, check_url, config_path, load_config
+from .hardware_guard import hardware_snapshot
 
 
 def fetch_release_key(url, ca, output):
@@ -49,7 +50,8 @@ def install(name, server, enrollment, root, ca="", public_key="", allow_local=Fa
         root.mkdir(parents=True, exist_ok=True)
         cfg = DeviceConfig(device_name=name, device_uuid=str(uuid4()), credential=secrets.token_urlsafe(32),
                            server_url=url, agent_version=VERSION, installed_at=datetime.now(timezone.utc).isoformat(),
-                           allowed_root=str(root), ca_file=ca, public_key=public_key, allow_local_http=allow_local)
+                           allowed_root=str(root), ca_file=ca, public_key=public_key, allow_local_http=allow_local,
+                           hardware_identity=hardware_snapshot())
         # Persist before registration so a network retry preserves the same UUID and credential.
         atomic_json(path, cfg.model_dump())
     headers = {"X-Enrollment-Token": enrollment}

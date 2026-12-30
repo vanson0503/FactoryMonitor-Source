@@ -31,6 +31,17 @@ def source_version(root: Path):
 
 def build_local_release(settings, platform, version):
     root = Path(settings.client_source_dir).resolve()
+    for name in ("client/main.py", "client/version.py", "shared/protocol.py"):
+        path = root / name
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError("Source Client thiếu hoặc rỗng: " + name)
+    entry = ast.parse((root / "client/main.py").read_text(encoding="utf-8"))
+    if not any(isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
+               and isinstance(n.test.left, ast.Name) and n.test.left.id == "__name__"
+               and len(n.test.comparators) == 1
+               and isinstance(n.test.comparators[0], ast.Constant)
+               and n.test.comparators[0].value == "__main__" for n in entry.body):
+        raise ValueError("client/main.py thiếu điểm khởi chạy")
     key = serialization.load_pem_private_key(Path(settings.release_signing_key).read_bytes(), password=None)
     if not isinstance(key, Ed25519PrivateKey):
         raise ValueError("Khóa ký Agent không hợp lệ")

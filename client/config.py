@@ -2,7 +2,7 @@ import json
 import os
 from pathlib import Path
 from platformdirs import user_data_dir
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 def data_dir():
@@ -21,6 +21,7 @@ class DeviceConfig(BaseModel):
     public_key: str = ""
     allow_local_http: bool = False
     registered: bool = False
+    hardware_identity: dict = Field(default_factory=dict)
 
 
 def config_path():

@@ -54,10 +54,16 @@ def extract_release(archive, dest):
                 or stat.S_ISLNK(item.external_attr >> 16)):
                 raise ValueError("Đường dẫn ZIP không hợp lệ")
         names = {i.filename for i in infos}
-        if not {"client/main.py", "client/version.py", "shared/protocol.py"}.issubset(names):
+        required = {"client/main.py", "client/version.py", "shared/protocol.py"}
+        if not required.issubset(names):
             raise ValueError("ZIP thiếu mã Agent")
+        if any(z.getinfo(name).file_size == 0 for name in required):
+            raise ValueError("ZIP chứa file Agent rỗng")
         dest.mkdir(parents=True, exist_ok=False)
         z.extractall(dest)
+        dest.chmod(0o755)
+        for path in dest.rglob("*"):
+            path.chmod(0o755 if path.is_dir() else 0o644)
 
 
 def stage_update(client, cfg, job):

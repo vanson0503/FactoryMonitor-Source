@@ -3,7 +3,7 @@ let editingTask = null;
 let selectedDefinition = null;
 let taskSignature = '';
 let savedAppPaths = [];
-const autoLabels = {queued:'Đang chờ', closing:'Đang đóng', opening:'Đang mở', waiting:'Chờ cửa sổ', success:'Thành công', failed:'Thất bại'};
+const autoLabels = {queued:'Chờ máy trạm nhận lệnh', running:'Đã nhận lệnh', closing:'Đang đóng', opening:'Đang mở', waiting:'Chờ cửa sổ', success:'Thành công', failed:'Thất bại'};
 const stepLabels = {open:'Mở ứng dụng', close:'Đóng ứng dụng', wait:'Chờ cửa sổ'};
 
 function postAuto(path, data) {
@@ -197,7 +197,7 @@ $('#autoForm').onsubmit = event => {
       const title = row.querySelector('.auto-title');
       return {op:op.value, app:app.value.trim(), title:op.value === 'wait' ? title.value.trim() : ''};
     });
-    if (steps.at(-1)?.op !== 'wait') throw new Error('Thêm bước chờ cửa sổ ở cuối để xác nhận thành công');
+    if (steps.at(-1)?.op === 'open') throw new Error('Bước cuối cần đóng ứng dụng hoặc chờ cửa sổ để xác nhận thành công');
     const payload = {name:form.elements.name.value,steps};
     const result = editingTask === null ? await postAuto('/automation',payload)
       : await request('/automation/'+editingTask,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});

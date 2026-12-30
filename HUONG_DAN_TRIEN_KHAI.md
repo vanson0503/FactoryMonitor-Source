@@ -1,89 +1,113 @@
-# Triển khai FactoryMonitor 1.0.0
+# Cài mới FactoryMonitor 1.0.0
 
-Chép nguyên thư mục `FactoryMonitor-Source` sang Server và từng máy trạm.
-Máy đích dùng Ubuntu x86-64, systemd và kết nối LAN.
+Server dùng Ubuntu 22.04 x86-64. Máy trạm dùng Ubuntu 26.04 x86-64.
+Python 3.12 và thư viện cài đặt đã có trong source.
 
-## Server Ubuntu 22.04
+## 1. Nếu máy đã cài bản cũ
 
-Trong thư mục nguồn, chạy
+Sao lưu dữ liệu cần giữ trước. Lệnh gỡ trên Server sẽ xóa cơ sở dữ liệu,
+cấu hình và dữ liệu FactoryMonitor của Server.
 
-```bash
-sudo bash install-linux-server.sh
-```
-
-`factorymonitor.conf` ở thư mục gốc có `PORT=8888`. Có thể sửa cổng trước khi cài.
-Để trống `SERVER_HOST` để tự nhận IP LAN hoặc điền IP/DNS cố định.
-Sau khi cài, Server điền địa chỉ, fingerprint và token vào file này.
-Giữ kín file vì có token.
-
-## Máy trạm Ubuntu 26.04
-
-Chép `factorymonitor.conf` đã được Server điền vào thư mục nguồn trên máy trạm.
-Chạy
-
-```bash
-sudo bash install-linux-client.sh
-```
-
-Khi thấy **Nhập tên máy trạm**, nhập tên như `LINE1-PC-01` rồi nhấn Enter.
-Tên gồm 1–63 chữ ASCII, số, dấu `-` hoặc `_`, bắt đầu bằng chữ hoặc số.
-Nhấn Enter để dùng tên gợi ý. Mỗi máy cần một tên riêng.
-
-Mở `https://IP_SERVER:8888` để xem Dashboard. Thay cổng nếu đã sửa.
-Remote cần phiên desktop đã đăng nhập và mở khóa. Hỗ trợ X11 và GNOME Wayland.
-
-## Dừng chương trình đang chạy
-
-Trong thư mục nguồn mới trên máy cần dừng, chạy
-
-```bash
-sudo bash uninstall-linux.sh --stop
-```
-
-Lệnh này dừng dịch vụ và helper FactoryMonitor trên máy đó, giữ nguyên dữ liệu.
-Dịch vụ có thể chạy lại sau khi khởi động máy hoặc đăng nhập desktop.
-
-## Gỡ sạch để cài mới
-
-Sao lưu dữ liệu cần giữ trước khi chạy
+Trong thư mục source mới, chạy trên từng máy cần gỡ
 
 ```bash
 sudo bash uninstall-linux.sh
 ```
 
-Nhập `XOA` để xác nhận. Script dừng FactoryMonitor, gỡ dịch vụ, xóa chương trình,
-cấu hình và dữ liệu FactoryMonitor trên máy đó. Trên Server, script xóa cơ sở dữ liệu
-PostgreSQL `factorymonitor` và vai trò tương ứng. Thao tác không thể hoàn tác.
-PostgreSQL và các gói hệ điều hành dùng chung được giữ lại.
+Nhập `XOA` khi được hỏi. Bỏ qua bước này trên máy chưa từng cài.
 
-Có thể dùng `sudo bash uninstall-linux.sh --yes` để gỡ mà không hỏi lại.
-Sau khi gỡ Server, dùng file `factorymonitor.conf` mới được tạo khi cài lại.
+## 2. Cài Server
 
-Nếu thư mục nguồn không chuyển được vào Thùng rác do tệp `__pycache__` thuộc root,
-trên máy trạm có thể trả quyền sở hữu cho người đang dùng Terminal
+Giải nén source vào thư mục mới. Trong thư mục `FactoryMonitor-Source`,
+chạy
 
 ```bash
-sudo chown -R -h -- "$(id -u):$(id -g)" "$HOME/Downloads/FactoryMonitor-Source"
+sudo bash install-linux-server.sh
 ```
 
-Sau đó xóa thư mục nguồn bằng trình quản lý tệp. Nếu cần gỡ chương trình đã cài,
-chạy `uninstall-linux.sh` trước khi xóa thư mục nguồn.
+Trong `factorymonitor.conf`, có thể đặt `SERVER_HOST` và `PORT` trước khi cài.
+Để trống `SERVER_HOST` nếu muốn tự nhận IP LAN. Cổng mặc định là 8888.
+Sau khi cài, Server điền địa chỉ, fingerprint và token vào file này.
+Giữ kín file vì có token.
 
-Xem `docs/DEPLOYMENT.md` để biết thêm cách vận hành.
+## 3. Cài máy trạm
 
-## Tự động hóa ứng dụng
+Chép source đầy đủ và file `factorymonitor.conf` đã được Server điền sang máy trạm.
+Trong thư mục source trên máy trạm, chạy
 
-Điền vào `factorymonitor.conf` trước khi cài máy trạm. Dùng đường dẫn tuyệt đối trên máy trạm. Ví dụ:
-
-```ini
-MAIN_APP=/home/son/Desktop/Editor.desktop
-UPDATE_APP=/home/son/Desktop/EditorUpdate.desktop
-MAIN_EXECUTABLE=/opt/editor/editor
-MAIN_WINDOW_TITLE=Editor
+```bash
+sudo bash install-linux-client.sh
 ```
 
-`MAIN_WINDOW_TITLE` là tiêu đề chính xác của cửa sổ chính. Với launcher mở qua script, điền `MAIN_EXECUTABLE` bằng đường dẫn chương trình GUI sở hữu cửa sổ. Với launcher gọi trực tiếp chương trình GUI, có thể để trống trường này. Máy đã có phiên bản hỗ trợ tự động hóa đọc bốn trường trên từ `/etc/factorymonitor/apps.conf` mỗi lần chạy tác vụ.
+Nhập tên máy trạm riêng khi được hỏi. Lặp lại trên các máy trạm khác.
+Remote và tự động hóa cần phiên desktop đã đăng nhập và mở khóa.
 
-Trong Dashboard, mở **Tự động hóa**, bấm **Thêm tính năng**, nhập tên case rồi thêm từng bước Mở ứng dụng, Đóng ứng dụng hoặc Chờ cửa sổ. Nhập mã ứng dụng cho mỗi bước và dùng các nút mũi tên để đổi thứ tự. Bước cuối xác nhận cửa sổ chính. Có thể nhập tiêu đề ngay trên web. Để thêm ứng dụng ngoài MAIN_APP và UPDATE_APP, khai báo mã riêng như APP_INSPECTOR=/opt/inspector/inspector trong factorymonitor.conf trước khi cài hoặc trong /etc/factorymonitor/apps.conf trên máy đã cài. Bấm vào tên tác vụ để chọn máy và chạy. Helper chạy trong phiên desktop của người dùng. Tác vụ đóng tiến trình của ứng dụng và các tiến trình con, gồm terminal chạy dưới ứng dụng. Terminal do dịch vụ riêng quản lý có thể nằm ngoài cây tiến trình này.
+## 4. Mở Dashboard
 
-Agent chờ tối đa 20 giây cho bước đóng và 120 giây cho cửa sổ chính. Ứng dụng phải cung cấp cửa sổ qua AT-SPI. Tác vụ cập nhật chỉ gọi ứng dụng cập nhật và chờ nó tự mở lại ứng dụng chính.
+Mở `https://IP_SERVER:8888` trên mạng LAN. Nếu đổi cổng, dùng cổng đã chọn.
+Kiểm tra máy trạm hiển thị online trước khi chạy tự động hóa.
+
+## Cập nhật về sau
+
+Trên Server, thay mã nguồn và tăng `VERSION` trong `client/version.py`.
+Vào Dashboard → **Cập nhật** → **Cập nhật phiên bản Client**.
+Máy trạm sẽ lấy bản mới khi kết nối.
+
+Để cập nhật mã Server từ source mới, chạy `sudo bash update-linux-server.sh`
+trong thư mục source mới.
+Nếu máy trạm đang chạy Client 1.0.0, source này có Client 1.0.1. Sau khi
+cập nhật Server, vào Dashboard → **Cập nhật** → **Cập nhật phiên bản Client**
+để Agent đang online tải bản mới; máy offline tải khi kết nối lại.
+
+## Dừng dịch vụ
+
+```bash
+sudo bash uninstall-linux.sh --stop
+```
+
+Lệnh này giữ nguyên dữ liệu.
+
+## Máy trạm được sao chép sau khi cài
+
+Khi cài, Agent lưu dấu UUID phần cứng và MAC cố định trong
+`/var/lib/factorymonitor/agent/config/device.json`. Trước mỗi lần chạy,
+dịch vụ kiểm tra lại dấu này. Nếu khác, máy bản sao sẽ tự gỡ Agent trên
+chính máy đó. Bản ghi của máy gốc trên Server được giữ nguyên.
+Xem kết quả bằng `journalctl -u factorymonitor-agent -n 50 --no-pager`
+và `journalctl -u 'factorymonitor-clone-cleanup-*' -n 50 --no-pager`.
+Sau đó có thể cài Agent trên máy bản sao với tên mới.
+
+Nếu cả UUID phần cứng và MAC đều được giữ nguyên khi nhân bản VM,
+hệ thống không thể phân biệt hai máy. Thay card mạng hoặc đổi UUID
+phần cứng trên máy gốc cũng có thể kích hoạt gỡ Agent, nên cần cài lại.
+
+Nút **Xóa thiết bị** trong chi tiết xóa đăng ký và lịch sử tác vụ trên Server.
+Mọi máy đang dùng chung UUID đó sẽ mất kết nối. File đã nhận về Server được giữ lại.
+Nút này nằm ở **Tổng quan → Chi tiết máy trạm → Xóa thiết bị**, cùng hàng với
+các nút Đổi tên, Khóa máy và Remote. Nút Thu hồi cũ đã được thay thế.
+Nếu Server đang chạy bản cũ, chạy `sudo bash update-linux-server.sh` từ thư mục
+source mới, sau đó tải lại trang Dashboard. Chỉ chép source không cập nhật
+chương trình đang chạy trong `/opt/factorymonitor-server`.
+Sau khi xóa trên Server, chạy lại `sudo bash install-linux-client.sh` trên
+máy trạm bằng source mới. Khi được hỏi, nhập `CAI_LAI` để gỡ bản cài cũ
+trên máy đó và tạo đăng ký mới.
+
+## Xem tài nguyên ứng dụng
+
+Trên máy trạm, dùng System Monitor để xem CPU và RAM theo tiến trình.
+Trong Terminal, lấy PID bằng `pgrep -af gnome-calculator`, sau đó chạy
+`ps -p PID -o pid,%cpu,%mem,rss,cmd`. Cột `rss` là RAM tính theo KiB.
+Để xem Agent FactoryMonitor, dùng `systemctl status factorymonitor-agent`.
+
+## Kiểm thử tự động hóa sau khi cài
+
+Trên máy trạm, mở Calculator rồi kiểm tra đường dẫn ứng dụng bằng lệnh
+`find /usr/share/applications -iname '*calculator*.desktop'`.
+Trên Dashboard, tạo case có các bước Đóng Calculator, Mở một ứng dụng đã cài,
+và Chờ cửa sổ của ứng dụng đó. Nhập đường dẫn `.desktop` tìm được trên máy
+trạm và tiêu đề cửa sổ thực tế. Nếu đường dẫn không tồn tại, Dashboard sẽ
+hiện bước bị lỗi và Agent sẽ không đóng ứng dụng ở bước trước.
+Nếu case chỉ cần đóng Calculator, tạo một bước **Đóng ứng dụng** rồi lưu.
+Agent tự đợi tối đa 20 giây để tiến trình tắt hẳn và báo thành công; không
+cần thêm bước **Chờ cửa sổ**. Trạng thái **Chờ máy trạm nhận lệnh** nghĩa là
+Agent chưa nhận công việc từ Server.

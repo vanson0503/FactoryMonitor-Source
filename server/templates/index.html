@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b2a">
   <title>FactoryMonitor · Trung tâm vận hành</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/automation.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/automation.css?v={{ asset_version }}">
 </head>
 <body>
   <div class="shell">
@@ -154,7 +154,7 @@
 
   <div id="detailShade" class="detail-shade" hidden></div>
   <aside id="detail" class="detail-panel" aria-label="Chi tiết máy trạm" hidden></aside>
-  <script src="/static/app.js"></script>
-  <script src="/static/automation.js"></script>
+  <script src="/static/app.js?v={{ asset_version }}"></script>
+  <script src="/static/automation.js?v={{ asset_version }}"></script>
 </body>
 </html>

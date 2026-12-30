@@ -91,6 +91,14 @@ def install_file_browser(app, settings, db, user, admin, agent, get_device):
     requests = {}
     lock = Lock()
 
+    def clear_device_requests(device_id):
+        with lock:
+            for key, item in list(requests.items()):
+                if item["device_id"] == device_id:
+                    requests.pop(key, None)
+
+    app.state.clear_device_browse = clear_device_requests
+
     def tidy():
         instant = monotonic()
         for key, item in list(requests.items()):

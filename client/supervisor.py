@@ -48,6 +48,8 @@ def run(root):
             return 0
         code = proc.returncode
         if code != 75 or not pending.exists():
+            if code == 0:
+                print("Agent đã thoát ngoài dự kiến với mã 0.", file=sys.stderr, flush=True)
             return code
         job = json.loads(pending.read_text(encoding="utf-8"))
         try:

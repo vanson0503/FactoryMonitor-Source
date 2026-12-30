@@ -8,6 +8,7 @@ Type=simple
 User=root
 Group=root
 Environment=FM_DATA_DIR=/var/lib/factorymonitor
+ExecStartPre=/opt/factorymonitor/venv/bin/python /opt/factorymonitor/hardware_guard.py
 ExecStart=/opt/factorymonitor/venv/bin/python /opt/factorymonitor/supervisor.py /opt/factorymonitor
 Restart=always
 RestartSec=10

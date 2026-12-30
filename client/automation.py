@@ -1,6 +1,7 @@
 """Local desktop actions. Only the workstation configuration supplies executable paths."""
 import configparser
 import ctypes
+import logging
 import os
 import re
 import shlex
@@ -11,6 +12,7 @@ from pathlib import Path
 import httpx
 import psutil
 
+log = logging.getLogger("factorymonitor.automation")
 
 class Windows:
     """Read visible top-level application frames from the desktop accessibility bus."""
@@ -109,31 +111,44 @@ def matching(exe):
 def execute(action, report, windows):
     if os.geteuid() == 0:
         raise ValueError("Tác vụ cần chạy trong phiên desktop người dùng")
-    cfg = dict(line.split("=",1) for line in Path("/etc/factorymonitor/apps.conf").read_text().splitlines() if "=" in line)
+    cfg = None
     if isinstance(action,str):
         launcher = {"restart":"MAIN_APP","update":"UPDATE_APP"}[action]
         action = [dict(op="close",app="MAIN_APP"),dict(op="open",app=launcher),dict(op="wait",app="MAIN_APP")]
-    if not 1 <= len(action) <= 32 or action[-1]["op"] != "wait":
-        raise ValueError("Bước cuối cần xác nhận cửa sổ")
+    if not 1 <= len(action) <= 32 or action[-1]["op"] == "open":
+        raise ValueError("Bước cuối cần đóng ứng dụng hoặc chờ cửa sổ")
     plan = []
-    for step in action:
+    for index, step in enumerate(action, 1):
         key = step["app"]
-        if key.startswith("/"):
-            launch, main = target(key)
-        elif re.fullmatch(r"(MAIN_APP|UPDATE_APP|APP_[A-Z0-9_]{1,48})", key):
-            launch, main = target(cfg.get(key))
-        else:
-            raise ValueError("Đường dẫn ứng dụng không hợp lệ")
-        prefix = "MAIN" if key == "MAIN_APP" else key
-        if not key.startswith("/") and cfg.get(prefix+"_EXECUTABLE"):
-            main = Path(cfg[prefix+"_EXECUTABLE"]).expanduser().resolve(strict=True)
-        title = step.get("title") or (cfg.get(prefix+"_WINDOW_TITLE","") if not key.startswith("/") else "")
-        op = step["op"]
-        if op not in ("close","open","wait") or (op=="wait" and not title):
-            raise ValueError("Kiểm tra hành động và tiêu đề cửa sổ")
-        if op != "open":
-            validate_program(main)
+        try:
+            if key.startswith("/"):
+                launch, main = target(key)
+            elif re.fullmatch(r"(MAIN_APP|UPDATE_APP|APP_[A-Z0-9_]{1,48})", key):
+                if cfg is None:
+                    try:
+                        lines = Path("/etc/factorymonitor/apps.conf").read_text(encoding="utf-8").splitlines()
+                    except FileNotFoundError as exc:
+                        raise ValueError("Case dùng tên ứng dụng cũ. Hãy sửa case và nhập đường dẫn tuyệt đối tới ứng dụng.") from exc
+                    cfg = dict(line.split("=", 1) for line in lines if "=" in line)
+                launch, main = target(cfg.get(key))
+            else:
+                raise ValueError("Đường dẫn ứng dụng không hợp lệ")
+            prefix = "MAIN" if key == "MAIN_APP" else key
+            if not key.startswith("/") and cfg.get(prefix+"_EXECUTABLE"):
+                main = Path(cfg[prefix+"_EXECUTABLE"]).expanduser().resolve(strict=True)
+            title = step.get("title") or (cfg.get(prefix+"_WINDOW_TITLE","") if not key.startswith("/") else "")
+            op = step["op"]
+            if op not in ("close","open","wait") or (op=="wait" and not title):
+                raise ValueError("Kiểm tra hành động và tiêu đề cửa sổ")
+            if op != "open":
+                validate_program(main)
+        except FileNotFoundError as exc:
+            raise ValueError(f"Bước {index}: Không tìm thấy file {key}") from exc
+        except (ValueError, KeyError, configparser.Error) as exc:
+            raise ValueError(f"Bước {index}: {exc}") from exc
         plan.append((op,key,launch,main,title))
+    if windows is None and any(op == "wait" for op, *_ in plan):
+        windows = Windows()
     for index,(op,key,launch,main,title) in enumerate(plan,1):
         report({"open":"opening","close":"closing","wait":"waiting"}[op],f"Bước {index}/{len(plan)} · {key}")
         if op=="open":
@@ -149,7 +164,7 @@ def validate_program(main):
     with main.open("rb") as stream:
         native = stream.read(4) == b"\x7fELF"
     if main.name.startswith(("python","bash","gnome-terminal","kgx","gjs","node","java","sh","env","electron")) or not native:
-        raise ValueError("MAIN_APP cần trỏ tới chương trình GUI riêng hoặc launcher có Exec trỏ tới chương trình đó")
+        raise ValueError("Không xác định được tiến trình GUI từ đường dẫn này")
 
 
 def close_program(main):
@@ -179,25 +194,27 @@ def wait_window(main,title,windows):
     raise RuntimeError("Hết thời gian chờ cửa sổ chính xuất hiện")
 
 
+def run_job(client, job):
+    def report(state, detail):
+        client.post(f"/api/v1/agents/automation/{job['id']}/progress",
+                    json={"state": state, "detail": detail[:300]}).raise_for_status()
+    try:
+        execute(job["action"], report, None)
+    except Exception as exc:
+        log.warning("Tác vụ %s thất bại: %s", job["id"], exc)
+        report("failed", str(exc))
+    else:
+        report("success", "")
+
+
 def worker(config):
     with httpx.Client(base_url=config["server_url"],verify=config.get("ca_file") or True,
                       headers={"Authorization":"Bearer "+config["credential"]},timeout=10) as client:
-        windows = None
         while True:
             try:
                 job = client.post("/api/v1/agents/automation/claim").raise_for_status().json()
                 if job:
-                    def report(state,detail):
-                        client.post(f"/api/v1/agents/automation/{job['id']}/progress",
-                                    json={"state":state,"detail":detail[:300]}).raise_for_status()
-                    try:
-                        if windows is None:
-                            windows = Windows()
-                        execute(job["action"],report,windows)
-                    except Exception as exc:
-                        report("failed",str(exc))
-                    else:
-                        report("success","")
-            except httpx.HTTPError:
-                pass
+                    run_job(client, job)
+            except httpx.HTTPError as exc:
+                log.warning("Kết nối automation thất bại: %s", exc)
             time.sleep(3)

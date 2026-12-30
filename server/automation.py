@@ -57,6 +57,14 @@ def install_automation(app, settings, db, admin, remote_device, get_device):
             raise HTTPException(401)
         return device.id
 
+    def clear_device_runs(device_id):
+        path = Path(settings.data_dir) / "automation.sqlite"
+        if path.is_file():
+            with closing(store()) as c, c:
+                c.execute("DELETE FROM runs WHERE device=?", (device_id,))
+
+    app.state.clear_device_automation = clear_device_runs
+
     @app.get("/api/v1/automation")
     def overview(account=Depends(admin)):
         with closing(store()) as c:
@@ -64,8 +72,8 @@ def install_automation(app, settings, db, admin, remote_device, get_device):
                         runs=[dict(r) for r in c.execute("SELECT runs.*,tasks.name FROM runs JOIN tasks ON tasks.id=runs.task ORDER BY runs.id DESC LIMIT 200")])
 
     def serialize_task(body):
-        if (body.action is None) == (body.steps is None) or (body.steps and body.steps[-1].op != "wait"):
-            raise HTTPException(422,"Bước cuối cần xác nhận cửa sổ")
+        if (body.action is None) == (body.steps is None) or (body.steps and body.steps[-1].op == "open"):
+            raise HTTPException(422,"Bước cuối cần đóng ứng dụng hoặc chờ cửa sổ")
         if body.steps and any(not step.valid_app() or "\x00" in step.app for step in body.steps):
             raise HTTPException(422, "Nhập đường dẫn tuyệt đối đến file ứng dụng")
         action = json.dumps([s.model_dump() for s in body.steps]) if body.steps else body.action
@@ -107,7 +115,7 @@ def install_automation(app, settings, db, admin, remote_device, get_device):
             c.execute("BEGIN IMMEDIATE")
             row = c.execute("SELECT runs.id,tasks.action FROM runs JOIN tasks ON tasks.id=runs.task WHERE device=? AND state='queued'",(device,)).fetchone()
             if row:
-                c.execute("UPDATE runs SET state='closing',updated=? WHERE id=?",(time.time(),row["id"]))
+                c.execute("UPDATE runs SET state='running',updated=? WHERE id=?",(time.time(),row["id"]))
             if row and row["action"].startswith("["):
                 return {"id":row["id"], "action":json.loads(row["action"])}
             return dict(row) if row else None
