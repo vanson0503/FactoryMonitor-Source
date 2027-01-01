@@ -8,6 +8,8 @@ const fileState = {
 };
 const pickerState = { path: '', selected: null, seq: 0 };
 let dashboardBlocked = false;
+let remoteStarting = false;
+let remoteCardsSignature = '';
 const statusNames = { online: 'Online', offline: 'Offline', pending: 'Đang chờ', running: 'Đang chạy', staged: 'Đang cài', completed: 'Hoàn tất', failed: 'Thất bại', rolled_back: 'Đã hoàn nguyên', requested: 'Đang kết nối', active: 'Đang hoạt động', ended: 'Đã kết thúc', expired: 'Hết hạn' };
 
 function el(tag, className, content) {
@@ -27,11 +29,16 @@ function status(value) {
 }
 function notice(message, success = false) {
   const box = $('#notice');
+  if (box.hidePopover && box.matches(':popover-open')) box.hidePopover();
   box.textContent = message;
   box.className = success ? 'notice success' : 'notice';
   box.hidden = false;
+  if (box.showPopover) box.showPopover();
   clearTimeout(notice.timer);
-  notice.timer = setTimeout(() => { box.hidden = true; }, 5500);
+  notice.timer = setTimeout(() => {
+    if (box.hidePopover && box.matches(':popover-open')) box.hidePopover();
+    box.hidden = true;
+  }, 5500);
 }
 async function request(path, options = {}) {
   const response = await fetch(API + path, options);
@@ -51,6 +58,17 @@ async function act(fn, success) {
   } catch (error) { notice(error.message || String(error)); }
 }
 function deviceName(id) { return state.devices.find(d => d.id === id)?.name || `Máy #${id}`; }
+async function loadTimeSync() {
+  const data = await request('/time-sync');
+  const labels = {queued:'Chờ máy trạm', running:'Đang đặt giờ', success:'Thành công', failed:'Thất bại'};
+  const rows = data.jobs.map(job => {
+    const row = el('div', 'time-sync-row');
+    row.append(el('strong', '', deviceName(job.device)), el('span', '', labels[job.status] || job.status),
+      el('small', '', job.detail || '—'));
+    return row;
+  });
+  $('#timeSyncResults').replaceChildren(...(rows.length ? rows : [el('p', 'time-sync-empty', 'Chưa có lượt đặt giờ.') ]));
+}
 function formatPercent(value) { return value == null ? '—' : `${Math.round(value)}%`; }
 function meter(value) {
   if (value == null) return el('span', '', '—');
@@ -125,6 +143,7 @@ async function refreshDevices() {
   renderSummary();
   renderDevices();
   updateDeviceSelects();
+  if (state.tab === 'remote' && !state.remoteSession) renderRemoteCards();
   $('#updateTime').textContent = `Cập nhật lúc ${new Date().toLocaleTimeString('vi-VN')}`;
   if (state.detailId && !$('#detail').hidden) await openDetail(state.detailId);
 }
@@ -302,6 +321,44 @@ async function loadUpdates() {
   target.replaceChildren(...jobs.map(j => listItem(`${deviceName(j.device_id)} · v${releaseById.get(j.release_id)?.version || '—'}`,
     j.error || `Mã công việc ${j.id.slice(0, 8)}`, j.status)));
 }
+function renderRemoteCards() {
+  const query = $('#remoteSearch').value.trim().toLocaleLowerCase();
+  const devices = state.devices.filter(d => [d.name, d.hostname, d.ip].some(v =>
+    String(v || '').toLocaleLowerCase().includes(query)));
+  const signature = JSON.stringify([devices.map(d => [d.id, d.name, d.hostname, d.ip, d.online]), query, remoteStarting, state.devices.length]);
+  if (signature === remoteCardsSignature) return;
+  remoteCardsSignature = signature;
+  $('#remoteCount').textContent = `${devices.length} / ${state.devices.length} máy trạm · ${devices.filter(d => d.online).length} online`;
+  const cards = devices.map(d => {
+    const card = el('article', 'remote-machine-card');
+    const head = el('div', 'remote-card-head');
+    const icon = el('span', 'remote-pc-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>';
+    head.append(icon, status(d.online ? 'online' : 'offline'));
+    const info = el('div', 'remote-card-info');
+    info.append(el('strong', '', d.name), el('small', '', d.ip || d.hostname || 'Chưa có IP'));
+    const start = button('Điều khiển →', 'remote-card-start', () => act(() => startRemote(d.id)));
+    start.disabled = !d.online || remoteStarting;
+    card.append(head, info, start);
+    return card;
+  });
+  $('#remoteCards').replaceChildren(...(cards.length ? cards : [el('p', 'remote-empty', 'Không có máy trạm phù hợp.')]));
+}
+async function startRemote(id) {
+  if (remoteStarting) return;
+  remoteStarting = true;
+  renderRemoteCards();
+  try {
+    const session = await request(`/devices/${id}/remote-sessions`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'control' }) });
+    state.remoteSession = session.id;
+    await loadRemote();
+  } finally {
+    remoteStarting = false;
+    renderRemoteCards();
+  }
+}
 async function loadRemote() {
   const sessions = await request('/remote-sessions');
   const live = sessions.filter(s => s.status === 'requested' || s.status === 'active');
@@ -309,24 +366,25 @@ async function loadRemote() {
   const frame = $('#remoteFrame');
   if (!session) {
     state.remoteSession = null;
-    if (!frame.hidden) frame.src = 'about:blank';
-    frame.hidden = true;
-    $('#remotePlaceholder').hidden = false;
-    $('#endRemote').hidden = true;
-    $('#remoteForm button[type=submit]').disabled = false;
-    $('#remoteForm select.devices').disabled = false;
-    $('#remoteStatus').textContent = 'Chưa kết nối';
+    if (frame.getAttribute('src') !== 'about:blank') frame.src = 'about:blank';
+    $('#remoteSessionPanel').hidden = true;
+    $('#remotePicker').hidden = false;
+    $('.remote-console').classList.remove('is-connected');
+    renderRemoteCards();
     return;
   }
-  if (state.remoteSession !== session.id || frame.hidden) frame.src = `/remote/${encodeURIComponent(session.id)}?embedded=1`;
+  if (frame.dataset.session !== session.id || $('#remoteSessionPanel').hidden) {
+    frame.src = `/remote/${encodeURIComponent(session.id)}?embedded=1`;
+    frame.dataset.session = session.id;
+  }
   state.remoteSession = session.id;
-  $('#remoteForm select.devices').value = String(session.device_id);
-  frame.hidden = false;
-  $('#remotePlaceholder').hidden = true;
-  $('#endRemote').hidden = false;
-  $('#remoteForm button[type=submit]').disabled = true;
-  $('#remoteForm select.devices').disabled = true;
-  $('#remoteStatus').textContent = `${deviceName(session.device_id)} · ${statusNames[session.status] || session.status}`;
+  const device = state.devices.find(d => d.id === session.device_id);
+  $('#remoteMachineName').textContent = deviceName(session.device_id);
+  $('#remoteMachineIp').textContent = device?.ip || device?.hostname || '';
+  $('#remoteStatus').textContent = statusNames[session.status] || session.status;
+  $('#remotePicker').hidden = true;
+  $('#remoteSessionPanel').hidden = false;
+  $('.remote-console').classList.add('is-connected');
 }
 function fact(label, value) {
   const card = el('div', 'fact');
@@ -399,8 +457,6 @@ async function openDetail(id) {
     const value = prompt('Tên máy trạm mới', d.name);
     if (value && value.trim() !== d.name) act(() => patchDevice(id, { name: value.trim() }, 'Đã đổi tên máy trạm.'));
   }));
-  actions.append(button(d.locked ? 'Mở khóa' : 'Khóa máy', 'secondary-button', () => act(() => patchDevice(id, { locked: !d.locked }, 'Đã cập nhật trạng thái máy.'))));
-  actions.append(button(d.remote_enabled ? 'Tắt Remote' : 'Bật Remote', 'secondary-button', () => act(() => patchDevice(id, { remote_enabled: !d.remote_enabled }, 'Đã cập nhật Remote.'))));
   actions.append(button('Xóa thiết bị', 'secondary-button danger', () => deleteDevice(id, d.name)));
   panel.replaceChildren(top, el('div', 'detail-status'), facts, chart, actions);
   panel.querySelector('.detail-status').append(status(d.online ? 'online' : 'offline'));
@@ -426,6 +482,16 @@ async function showTab(name) {
   });
 }
 function bind() {
+  $('#syncTime').addEventListener('click', () => act(async () => {
+    const config = await request('/time-sync');
+    if (!config.configured) throw new Error('Chưa cấu hình SFC trong server/time_sync.ini');
+    if (!confirm('Đặt giờ theo SFC cho tất cả máy trạm đã đăng ký? Máy ngoại tuyến sẽ nhận lệnh khi kết nối lại.')) return;
+    const result = await request('/time-sync', {method:'POST'});
+    $('#timeSyncPanel').hidden = false;
+    await loadTimeSync();
+    notice(`Đã gửi lệnh đặt giờ cho ${result.queued} máy.`, true);
+  }));
+  $('#closeTimeSync').addEventListener('click', () => { $('#timeSyncPanel').hidden = true; });
   $('#openSettings').addEventListener('click', () => act(async () => {
     const policy = await request('/settings/dashboard-access');
     $('#allowWorkstations').checked = policy.allow_workstations;
@@ -489,7 +555,7 @@ function bind() {
     if (selected?.kind !== 'file') return;
     await request('/transfers/receive', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ device_id: Number($('#fileDevice').value), path: selected.path, kind: selected.kind }) });
-  }, 'Đã yêu cầu nhận. File sẽ xuất hiện trong Received/device tương ứng trên Server.'));
+  }, 'Đã yêu cầu nhận. File sẽ xuất hiện trong Downloads/device tương ứng trên Server.'));
   $('#sendAction').addEventListener('click', () => act(async () => {
     const selected = fileState.server.selected;
     if (!selected || !fileState.dest.path) return;
@@ -503,14 +569,7 @@ function bind() {
     await refreshDevices(); await loadUpdates();
     notice(`Đã phát hành v${result.version}. Máy online sẽ cập nhật ở lần kiểm tra kế tiếp; máy offline cập nhật khi kết nối lại.`, true);
   }));
-  $('#remoteForm').addEventListener('submit', event => { event.preventDefault(); act(async () => {
-    const form = event.currentTarget;
-    const deviceId = Number(form.elements.device_id.value);
-    const session = await request(`/devices/${deviceId}/remote-sessions`, { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'control' }) });
-    state.remoteSession = session.id;
-    await loadRemote();
-  }); });
+  $('#remoteSearch').addEventListener('input', renderRemoteCards);
   $('#endRemote').addEventListener('click', () => act(async () => {
     if (!state.remoteSession) return;
     await request(`/remote-sessions/${encodeURIComponent(state.remoteSession)}/end`, { method: 'POST' });
@@ -529,6 +588,7 @@ bind(); clock(); setInterval(clock, 30000);
 act(refreshDevices);
 setInterval(() => { if (!document.hidden && !dashboardBlocked) act(async () => {
   await refreshDevices();
+  if (!$('#timeSyncPanel').hidden) await loadTimeSync();
   if (state.tab === 'updates') await loadUpdates();
   if (state.tab === 'remote') await loadRemote();
 }); }, 10000);

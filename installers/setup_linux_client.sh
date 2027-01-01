@@ -58,6 +58,17 @@ chmod 0644 /etc/factorymonitor/apps.conf
 export FM_DATA_DIR=/var/lib/factorymonitor/agent
 export FM_ENROLLMENT_TOKEN="$token"
 cd "$src"
+while true; do
+  if "$py" -m scripts.check_device_name --name "$name" --server "$server" --ca /etc/factorymonitor/ca.pem; then
+    break
+  else
+    result=$?
+    [ "$result" = 3 ] || exit "$result"
+    echo "Tên máy trạm đã tồn tại trên Server. Hãy nhập tên khác." >&2
+    [ -t 0 ] || exit 1
+    name="$(FM_DEVICE_NAME= fm_read_device_name)" || exit 1
+  fi
+done
 "$py" -m client.installer --name "$name" --server "$server" --root / --ca /etc/factorymonitor/ca.pem
 "$py" -m client.remote_setup --config /etc/factorymonitor/remote.json
 "$py" "$src/scripts/prepare_agent.py" --install-dir /opt/factorymonitor

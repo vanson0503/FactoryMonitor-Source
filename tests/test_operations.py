@@ -263,5 +263,6 @@ def test_remote_provision_and_end(app, api):
     assert api.get(PREFIX + "/remote/requests", headers=remote).json()[0]["mode"] == "control"
     assert api.post(PREFIX + "/remote-sessions/" + session["id"] + "/end").status_code == 200
     assert api.get(PREFIX + "/remote/requests", headers=remote).json() == []
-    api.patch(PREFIX + f"/devices/{device_id}", json={"remote_enabled": False}).raise_for_status()
+    assert api.patch(PREFIX + f"/devices/{device_id}", json={"remote_enabled": False}).status_code == 422
+    api.patch(PREFIX + f"/devices/{device_id}", json={"revoked": True}).raise_for_status()
     assert api.get(PREFIX + "/remote/requests", headers=remote).status_code == 401

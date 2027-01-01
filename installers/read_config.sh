@@ -26,16 +26,21 @@ fm_config_port() {
   printf '%d\n' "$((10#$value))"
 }
 fm_read_device_name() {
-  local LC_ALL=C name="${FM_DEVICE_NAME:-}" default
+  local LC_ALL=C name="${FM_DEVICE_NAME:-}" default entered
   default="$(hostname -s 2>/dev/null || uname -n)"
   default="${default%%.*}"
-  if [ -z "$name" ] && [ -t 0 ]; then
-    while true; do
+  if [ -t 0 ]; then
+    if [ -n "$name" ] && ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$ ]]; then
+      printf 'Tên cấu hình không hợp lệ, hãy nhập lại.\n' >&2
+      name=""
+    fi
+    while [ -z "$name" ]; do
       printf 'Nhập tên máy trạm [%s]: ' "$default" >&2
-      IFS= read -r name || return 1
-      name="${name:-$default}"
+      IFS= read -r entered || return 1
+      name="${entered:-$default}"
       if [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$ ]]; then break; fi
-      printf 'Tên gồm 1–63 chữ ASCII, số, dấu - hoặc _, bắt đầu bằng chữ hoặc số.\n' >&2
+      printf 'Tên không hợp lệ. Dùng 1–63 chữ ASCII, số, dấu - hoặc _, bắt đầu bằng chữ hoặc số.\n' >&2
+      name=""
     done
   fi
   name="${name:-$default}"

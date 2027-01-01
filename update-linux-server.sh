@@ -35,6 +35,9 @@ for dir in "${directories[@]}"; do
   mkdir "$stage/$dir"
   tar -C "$source_dir/$dir" --exclude='__pycache__' --exclude='*.pyc' -cf - . |
     tar -C "$stage/$dir" -xf -
+  if [ "$dir" = server ] && [ ! -f "$stage/server/time_sync.ini" ] && [ -f "$target/server/time_sync.ini" ]; then
+    cp -- "$target/server/time_sync.ini" "$stage/server/time_sync.ini"
+  fi
   chown -R root:factorymonitor "$stage/$dir"
   chmod -R u=rwX,g=rX,o=rX "$stage/$dir"
 done

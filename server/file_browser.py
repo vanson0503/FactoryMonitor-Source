@@ -140,7 +140,7 @@ def install_file_browser(app, settings, db, user, admin, agent, get_device):
     @app.post("/api/v1/devices/{device_id}/browse")
     def browse_device(device_id: int, body: BrowsePath, account=Depends(admin), d=Depends(db)):
         device = get_device(d, device_id)
-        if not device.last_seen or device.locked or device.revoked:
+        if not device.last_seen or device.revoked:
             raise HTTPException(409, "Máy trạm chưa kết nối")
         from .database import now
         if (now() - device.last_seen).total_seconds() > settings.device_timeout:

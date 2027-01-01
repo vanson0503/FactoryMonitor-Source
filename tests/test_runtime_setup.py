@@ -135,6 +135,7 @@ def test_update_stays_staged_until_runtime_ready(tmp_path, monkeypatch):
     monkeypatch.setenv("FM_INSTALL_DIR", str(tmp_path))
     monkeypatch.delenv("FM_HEALTH_FILE", raising=False)
     monkeypatch.setattr("client.main.system_info", lambda: {})
+    monkeypatch.setattr("client.time_sync.handle_time_sync", lambda client: None)
     result = tmp_path / "result.json"
     result.write_text(json.dumps({"job": "job-1", "status": "completed"}))
     posts = []

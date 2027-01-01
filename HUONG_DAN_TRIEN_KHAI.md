@@ -3,6 +3,18 @@
 Server dùng Ubuntu 22.04 x86-64. Máy trạm dùng Ubuntu 26.04 x86-64.
 Python 3.12 và thư viện cài đặt đã có trong source.
 
+## Đặt giờ theo SFC
+
+Nút **Đặt giờ tất cả máy** trên Tổng quan gửi lệnh đến từng Agent. Agent gọi
+SFC theo `server/time_sync.ini` rồi đặt giờ Linux. Máy ngoại tuyến nhận lệnh
+khi kết nối lại. Kết quả từng máy hiện trên Dashboard.
+
+File `server/time_sync.ini` chứa `url` và `dut_id` của SFC, không chứa mật khẩu
+sudo. Nếu lấy source từ Git, sao chép `server/time_sync.ini.example` thành
+`server/time_sync.ini` và điền hai giá trị trước khi cài hoặc cập nhật Server.
+Trong thư mục source hiện tại, file này đã được tạo từ `Time_set_gui_timeout`.
+Mỗi máy trạm cần truy cập được URL SFC. Agent chạy bằng root để đặt giờ.
+
 ## 1. Nếu máy đã cài bản cũ
 
 Sao lưu dữ liệu cần giữ trước. Lệnh gỡ trên Server sẽ xóa cơ sở dữ liệu,
@@ -55,6 +67,8 @@ Máy trạm sẽ lấy bản mới khi kết nối.
 
 Để cập nhật mã Server từ source mới, chạy `sudo bash update-linux-server.sh`
 trong thư mục source mới.
+Sau khi cập nhật Server, chọn **Cập nhật → Cập nhật phiên bản Client** để
+máy trạm nhận Client 1.0.2 có chức năng đặt giờ.
 Nếu máy trạm đang chạy Client 1.0.0, source này có Client 1.0.1. Sau khi
 cập nhật Server, vào Dashboard → **Cập nhật** → **Cập nhật phiên bản Client**
 để Agent đang online tải bản mới; máy offline tải khi kết nối lại.

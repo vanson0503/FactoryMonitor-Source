@@ -110,8 +110,8 @@ def test_monitoring_rename_timeout_and_revocation(api, app, admin):
 
 def test_roles_csrf_and_logout(api, admin):
     device_id = register(api, registration()).json()["id"]
-    assert api.patch(f"{PREFIX}/devices/{device_id}", json={"locked": True}, headers=admin).status_code == 200
-    assert api.get(f"{PREFIX}/devices/{device_id}", headers=admin).json()["locked"]
+    assert api.patch(f"{PREFIX}/devices/{device_id}", json={"locked": True}, headers=admin).status_code == 422
+    assert "locked" not in api.get(f"{PREFIX}/devices/{device_id}", headers=admin).json()
 
 
 def test_dashboard_without_login_and_cross_origin_protection(api):
@@ -123,7 +123,7 @@ def test_dashboard_without_login_and_cross_origin_protection(api):
     assert api.get(PREFIX + "/devices").status_code == 200
     assert api.patch(f"{PREFIX}/devices/{device_id}", json={"locked": True},
                      headers={"Origin": "https://other.example"}).status_code == 403
-    assert api.patch(f"{PREFIX}/devices/{device_id}", json={"locked": True}).status_code == 200
+    assert api.patch(f"{PREFIX}/devices/{device_id}", json={"locked": True}).status_code == 422
     assert api.post(PREFIX + "/login").status_code == 404
 
 

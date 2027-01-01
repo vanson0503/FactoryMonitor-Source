@@ -87,7 +87,7 @@ def install_remote(app, settings, db, user, admin, agent, get_device, sessions):
         if not s or s.status not in ("requested", "active") or not s.expires_at or s.expires_at <= now():
             return None
         device = d.get(Device, s.device_id)
-        if not device or device.locked or device.revoked or not device.remote_enabled:
+        if not device or device.revoked or not device.remote_credential_hash:
             return None
         if s.status == "requested" and (now() - s.created_at).total_seconds() > settings.remote_request_seconds:
             return None
@@ -98,7 +98,7 @@ def install_remote(app, settings, db, user, admin, agent, get_device, sessions):
         if not token:
             return None
         device = d.scalar(select(Device).where(Device.remote_credential_hash == digest(token)))
-        return device if device and device.remote_enabled and not device.locked and not device.revoked else None
+        return device if device and not device.revoked and device.remote_credential_hash else None
 
     from .automation import install_automation
     install_automation(app, settings, db, admin, remote_device, get_device)
@@ -123,7 +123,7 @@ def install_remote(app, settings, db, user, admin, agent, get_device, sessions):
     @app.post("/api/v1/devices/{device_id}/remote-sessions")
     def start(device_id: int, body: RemoteRequest | None = None, account=Depends(admin), d=Depends(db)):
         device = get_device(d, device_id)
-        if device.locked or device.revoked or not device.remote_enabled or not device.remote_credential_hash:
+        if device.revoked or not device.remote_credential_hash:
             raise HTTPException(403, "Remote chưa được bật cho thiết bị")
         mode = body.mode if body else "view"
         if mode not in ("view", "control"):

@@ -22,9 +22,6 @@
         <button class="nav-item" data-tab="automation"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14M6.5 10v4a3 3 0 0 0 3 3H14"/></svg></span><span>Tự động hóa</span></button>
         <button class="nav-item" data-tab="remote"><span class="nav-icon">▣</span><span>Điều khiển</span></button>
       </nav>
-    </aside>
-
-    <div class="page">
       <header class="topbar">
         <div class="top-actions">
           <span class="local-time" id="localTime"></span>
@@ -33,15 +30,19 @@
           <button type="button" class="settings-button" id="openSettings" aria-haspopup="dialog">⚙ Cài đặt</button>
         </div>
       </header>
+    </aside>
+
+    <div class="page">
 
       <main>
-        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+        <div id="notice" class="notice" role="status" aria-live="polite" popover="manual" hidden></div>
 
         <section id="devices" class="tab">
           <div class="page-heading">
             <div><div class="eyebrow">TRẠNG THÁI HỆ THỐNG</div><h1>Tổng quan máy trạm</h1><p>Dữ liệu được làm mới tự động từ các máy trong chuyền.</p></div>
-            <div class="heading-date" id="updateTime">Đang tải dữ liệu…</div>
+            <div class="overview-actions"><span class="heading-date" id="updateTime">Đang tải dữ liệu…</span><button type="button" class="primary-button" id="syncTime">Đặt giờ tất cả máy</button></div>
           </div>
+          <section id="timeSyncPanel" class="content-card time-sync-panel" hidden><div class="section-head"><div><h2>Kết quả đặt giờ</h2><p>Máy ngoại tuyến sẽ nhận lệnh khi kết nối lại.</p></div><button type="button" class="text-button" id="closeTimeSync">Đóng</button></div><div id="timeSyncResults"></div></section>
           <div id="summary" class="summary-grid"></div>
           <div class="content-card">
             <div class="section-head">
@@ -121,13 +122,21 @@
         </section>
         <section id="remote" class="tab" hidden>
           <div class="content-card remote-console">
-            <form id="remoteForm" class="remote-toolbar">
-              <div class="remote-title"><h1>Điều khiển máy trạm</h1><span id="remoteStatus">Chưa kết nối</span></div>
-              <label><span class="sr-only">Máy trạm</span><select class="devices" name="device_id" required aria-label="Máy trạm"></select></label>
-              <button class="primary-button" type="submit">Điều khiển <span>→</span></button>
-              <button class="secondary-button danger" type="button" id="endRemote" hidden>Kết thúc</button>
-            </form>
-            <div class="remote-screen"><div id="remotePlaceholder" class="remote-placeholder"><span>▣</span><strong>Chọn máy và nhấn Điều khiển</strong><small>Màn hình máy trạm sẽ hiển thị tại đây.</small></div><iframe id="remoteFrame" title="Màn hình máy trạm" allow="fullscreen" hidden></iframe></div>
+            <div id="remotePicker" class="remote-picker">
+              <div class="remote-picker-head">
+                <div><h1>Điều khiển máy trạm</h1><p id="remoteCount">Đang tải danh sách máy…</p></div>
+                <input id="remoteSearch" type="search" placeholder="Tìm tên hoặc IP" aria-label="Tìm máy trạm để điều khiển">
+              </div>
+              <div id="remoteCards" class="remote-cards"></div>
+            </div>
+            <div id="remoteSessionPanel" class="remote-session-panel" hidden>
+              <div class="remote-session-head">
+                <div class="remote-session-identity"><span class="remote-pc-icon" aria-hidden="true">▣</span><div><h1 id="remoteMachineName"></h1><small id="remoteMachineIp"></small></div></div>
+                <span id="remoteStatus" class="remote-session-status">Đang kết nối</span>
+                <button class="secondary-button danger" type="button" id="endRemote">Kết thúc</button>
+              </div>
+              <div class="remote-screen"><iframe id="remoteFrame" title="Màn hình máy trạm" allow="fullscreen"></iframe></div>
+            </div>
           </div>
         </section>
       </main>

@@ -28,7 +28,7 @@ def publish_received_file(settings, transfer, stored_path):
         raise HTTPException(400, "Tên file nhận không hợp lệ")
     if transfer.kind == "directory":
         name += ".zip"
-    folder = resolve_under(server_files_root(settings), f"Received/device-{transfer.device_id}")
+    folder = resolve_under(server_files_root(settings), f"Downloads/device-{transfer.device_id}")
     folder.mkdir(parents=True, exist_ok=True)
     base = Path(name)
     for index in range(10000):

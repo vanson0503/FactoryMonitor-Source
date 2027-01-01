@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
@@ -28,10 +28,9 @@ log = logging.getLogger("factorymonitor.server")
 
 
 class DevicePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str | None = None
-    locked: bool | None = None
     revoked: bool | None = None
-    remote_enabled: bool | None = None
 
 
 class DashboardAccessUpdate(BaseModel):
@@ -105,7 +104,7 @@ def create_app(settings=None, create_tables=False):
     def agent(authorization: str = Header(default=""), d=Depends(db)):
         token = authorization[7:] if authorization.startswith("Bearer ") else ""
         device = d.scalar(select(Device).where(Device.credential_hash == digest(token))) if token else None
-        if not device or device.locked or device.revoked:
+        if not device or device.revoked:
             raise HTTPException(401, "Credential không hợp lệ hoặc thiết bị bị khóa")
         return device
 
@@ -125,10 +124,9 @@ def create_app(settings=None, create_tables=False):
         online = bool(device.last_seen and (now() - device.last_seen).total_seconds() <= settings.device_timeout)
         return dict(id=device.id, uuid=device.uuid, name=device.name, hostname=device.hostname,
                     ip=device.ip, os=device.os, python_version=device.python_version,
-                    agent_version=device.agent_version, locked=device.locked, revoked=device.revoked,
+                    agent_version=device.agent_version, revoked=device.revoked,
                     agent_platform=device.agent_platform, update_needed=update_needed,
-                    remote_enabled=device.remote_enabled,
-                    online=online and not device.locked and not device.revoked,
+                    online=online and not device.revoked,
                     last_seen=device.last_seen.isoformat() + "Z" if device.last_seen else None,
                     cpu=metric.cpu if metric else None, ram=metric.ram if metric else None,
                     disk=metric.disk if metric else None)
@@ -182,7 +180,7 @@ def create_app(settings=None, create_tables=False):
         check_enrollment(x_enrollment_token)
         existing = d.scalar(select(Device).where(Device.uuid == str(body.device_uuid)))
         if existing:
-            if existing.revoked or existing.locked or not hmac.compare_digest(existing.credential_hash, digest(body.credential)):
+            if existing.revoked or not hmac.compare_digest(existing.credential_hash, digest(body.credential)):
                 raise HTTPException(403, "Không thể đăng ký lại thiết bị")
             return {"id": existing.id, "name": existing.name}
         device = Device(uuid=str(body.device_uuid), name=body.device_name,
@@ -224,16 +222,10 @@ def create_app(settings=None, create_tables=False):
             except ValueError as exc:
                 raise HTTPException(400, str(exc))
             device.name_key = device.name.lower()
-        if body.locked is not None:
-            device.locked = body.locked
         if body.revoked is not None:
             if device.revoked and not body.revoked:
                 raise HTTPException(409, "Credential đã thu hồi; cần cấp phát thiết bị mới")
             device.revoked = body.revoked
-        if body.remote_enabled is not None:
-            if body.remote_enabled and not device.remote_credential_hash:
-                raise HTTPException(409, "Cần cấp credential remote tại máy trạm trước")
-            device.remote_enabled = body.remote_enabled
         try:
             d.commit()
         except IntegrityError:
@@ -247,6 +239,7 @@ def create_app(settings=None, create_tables=False):
         remote_ids = list(d.scalars(select(RemoteSession.id).where(RemoteSession.device_id == device_id)))
         transfer_ids = list(d.scalars(select(Transfer.id).where(Transfer.device_id == device_id)))
         app.state.clear_device_automation(device_id)
+        app.state.clear_device_time_sync(device_id)
         for model in (Metric, Transfer, UpdateJob, RemoteSession):
             d.execute(delete(model).where(model.device_id == device_id))
         d.delete(device)
@@ -271,6 +264,8 @@ def create_app(settings=None, create_tables=False):
     install_operations(app, settings, db, user, admin, agent, get_device, transfer_view, transfer_path)
     install_file_browser(app, settings, db, user, admin, agent, get_device)
     install_remote(app, settings, db, user, admin, agent, get_device, sessions)
+    from .time_sync import install_time_sync
+    install_time_sync(app, settings, db, admin, agent)
     install_client_runtime(app, settings, agent)
     return app
 

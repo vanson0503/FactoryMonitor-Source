@@ -38,6 +38,12 @@ def run_once(client, cfg, runtime_error=None):
     if health:
         Path(health).touch()
         return 0, heartbeat.json()["interval"]
+    from .time_sync import handle_time_sync
+    try:
+        handle_time_sync(client)
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 404:
+            raise
     install_dir = os.environ.get("FM_INSTALL_DIR")
     result_file = Path(install_dir) / "result.json" if install_dir else None
     if result_file and result_file.exists():
